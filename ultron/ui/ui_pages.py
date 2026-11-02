@@ -10,15 +10,17 @@ import psutil
 
 from ultron.health.observability import build_latency_snapshot, build_slo_report
 from ultron.integrations.llm_fallback import describe_ai_status
+from ultron.integrations.todoist import todoist_configured
 from ultron.runtime.config_runtime import resolved_env
 from ultron.ui.security_center import build_security_overview
 from ultron.ui.ui_theme import PALETTE, font
 
 PAGE_TITLES = {
     "dashboard": ("DASHBOARD", "Live assistant core and command stream."),
+    "news": ("NEWS", "Live French and AI headlines from official newsroom feeds."),
     "system": ("SYSTEM MONITOR", "CPU, memory, disk, network, and microphone readiness."),
     "modules": ("MODULES", "Desktop actions, productivity tools, and command modules."),
-    "integrations": ("INTEGRATIONS", "Groq, Spotify, Gemini, weather, and external services."),
+    "integrations": ("INTEGRATIONS", "Groq, Spotify, Gemini, Todoist, weather, and external services."),
     "security": ("SECURITY", "Permission profile, confirmations, safe mode, and secret status."),
     "settings": ("SETTINGS", "Theme, voice, wake word, language, and startup behavior."),
 }
@@ -26,7 +28,7 @@ PAGE_TITLES = {
 PAGE_ITEMS = {
     "system": ["CPU usage", "Memory usage", "Disk status", "Internet status", "Microphone status", "Latency"],
     "modules": ["Application launcher", "Spotify control", "Screenshot capture", "Clipboard reader", "Summarizer", "Mouse and keyboard control"],
-    "integrations": ["Groq provider", "Spotify API", "Gemini vision", "Weather service", "Offline fallback", "Local LLM endpoint"],
+    "integrations": ["Groq provider", "Spotify API", "Gemini vision", "Todoist tasks", "Weather service", "Offline fallback", "Local LLM endpoint", "Voice visualizer"],
     "security": ["Confirmation-required commands", "Safe mode", "Dangerous action blocking", "Masked API key status", "Permission profile", "Audit events"],
     "settings": ["Theme", "Accent color", "Voice", "Wake word", "Language", "Startup behavior"],
 }
@@ -42,6 +44,19 @@ def _internet_status() -> str:
     except OSError:
         return "OFFLINE"
     return "ONLINE"
+
+
+def _visualizer_status() -> tuple[str, str, str]:
+    from ultron.audio.spectrum_monitor import peek_spectrum_monitor, visualizer_enabled
+
+    if not visualizer_enabled():
+        return ("OFF", "Set JARVIS_VISUALIZER_ENABLED=true to animate the core", PALETTE["amber"])
+    monitor = peek_spectrum_monitor()
+    if monitor is None:
+        return ("IDLE", "Starts with the dashboard", PALETTE["text_muted"])
+    if monitor.running:
+        return ("LIVE", "Plasma core reacts to your voice spectrum", PALETTE["green"])
+    return ("WAITING", monitor.error or "Opening microphone stream", PALETTE["amber"])
 
 
 def build_info_page(parent, page_key: str) -> ctk.CTkFrame:
@@ -81,7 +96,7 @@ def refresh_info_pages(pages: dict[str, ctk.CTkFrame]) -> None:
     """Refresh all secondary pages with live runtime data."""
 
     for page_key, frame in pages.items():
-        if page_key != "dashboard":
+        if page_key in PAGE_ITEMS:
             refresh_info_page(frame, page_key)
 
 
@@ -126,9 +141,15 @@ def _build_page_values(page_key: str) -> dict[str, tuple[str, str, str]]:
             "Groq provider": (_mask_status(env.get("GROQ_API_KEY")), ai["reason"], PALETTE["green"] if env.get("GROQ_API_KEY") else PALETTE["amber"]),
             "Spotify API": (_mask_status(env.get("SPOTIFY_CLIENT_ID")), "Client ID and secret stay masked", PALETTE["green"] if env.get("SPOTIFY_CLIENT_ID") else PALETTE["amber"]),
             "Gemini vision": (_mask_status(env.get("GEMINI_API_KEY")), "Powers \"describe my screen\"", PALETTE["green"] if env.get("GEMINI_API_KEY") else PALETTE["amber"]),
+            "Todoist tasks": (
+                "CONNECTED" if env.get("TODOIST_API_TOKEN") or todoist_configured() else "NOT CONNECTED",
+                "Read, add and complete tasks by voice",
+                PALETTE["green"] if env.get("TODOIST_API_TOKEN") or todoist_configured() else PALETTE["amber"],
+            ),
             "Weather service": ("READY", "Open-Meteo, no key needed - set JARVIS_WEATHER_CITY to override IP location", PALETTE["green"]),
             "Offline fallback": ("OFF" if env.get("JARVIS_OFFLINE_STT") != "1" else "ON", "Vosk fallback is optional", PALETTE["amber"]),
             "Local LLM endpoint": (_mask_status(env.get("JARVIS_LOCAL_LLM_URL")), ai["mode"], PALETTE["cyan"]),
+            "Voice visualizer": _visualizer_status(),
         }
     if page_key == "security":
         overview = build_security_overview(env, actions=["shutdown", "restart", "lock_screen", "type_text", "press_key", "open_web"])
@@ -146,7 +167,7 @@ def _build_page_values(page_key: str) -> dict[str, tuple[str, str, str]]:
             "Audit events": (str(report["events_seen"]), f"{report['warning_count']} warnings, {report['error_count']} errors", PALETTE["amber"]),
         }
     return {
-        "Theme": ("CYBER HUD", "Dark blue-black cockpit", PALETTE["cyan"]),
+        "Theme": ("NEON PLASMA", "Dark violet neon cockpit", PALETTE["cyan"]),
         "Accent color": (PALETTE["cyan"], "Primary reactor glow", PALETTE["cyan"]),
         "Voice": (env.get("JARVIS_TTS_PROVIDER", "edge").upper(), "TTS provider", PALETTE["cyan"]),
         "Wake word": (env.get("JARVIS_WAKE_WORD", "ultron").upper(), "Assistant activation phrase", PALETTE["cyan"]),

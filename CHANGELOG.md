@@ -6,7 +6,36 @@ The format follows Keep a Changelog, and this project uses semantic versioning f
 
 ## Unreleased
 
+### Removed
+
+- The Claude (Anthropic API) brain - ULTRON's AI routing is Groq-only again.
+
+### Added
+
+- Spotify playlists by voice now work reliably: all playlists are read (not just the first 50), names are matched tolerantly (emoji, accents, punctuation, case and small transcription errors ignored; the user's own playlists win ties), natural phrasings are understood locally ("play my gym playlist", "put on my wild playlist", "play my liked songs", with or without "on Spotify"), Spotify is opened if closed, and playback is verified and retried when a freshly started app ignores the first command.
+
+- Instant small talk (`ultron/commands/small_talk.py`): greetings, how-are-you, thanks, who-are-you, praise, apologies, good night and similar lines are answered locally from replies pre-recorded in the chosen voice (best of three takes by speaker verification), with time-of-day greetings and no immediate repeats. First word now plays in ~0.03 s instead of 2.4-10.9 s; also fixes "thank you" sometimes producing an invalid-payload error from Groq. Ready-to-play clips are pre-built for all recorded phrases.
+
+- Faster replies: new sentences are streamed from Fish Audio and played while generating (median first word 2.5 s instead of 5.7 s, same voice by speaker verification); visible actions (open, search, Spotify) start immediately while ULTRON talks instead of after the reply; 79 common open-app/website acknowledgements pre-recorded in the chosen voice. Speech is serialized so replies never overlap.
+
+- AI-tip popup (`ultron/ui/tip_popup.py`): when ULTRON shares an AI tip, a card appears on the dashboard while it is read, then fades out slowly after `JARVIS_TIP_POPUP_SECONDS` (default 6); hover pauses it, X closes it. New voice command "give me an AI tip".
+
+- ULTRON's voice is now cloned from the user's chosen take (the cached AI tip about fine-tuning on sensitive data, plus the two closest takes by speaker verification) instead of the greeting takes, which measured as the most different voice in the cache. 97 saved phrases were re-recorded in that voice and installed when clearly closer (originals backed up under `~/.ultron/tts_cache/voice_backup_before_ai_tip_voice`).
+
+- Double-clap trigger (`ultron/audio/clap_detector.py`, `ultron/runtime/clap_trigger.py`): two claps 0.15-0.8 s apart, isolated from surrounding sound, play the configured Spotify track (default Black Sabbath - Iron Man). Active only while the window is on screen. New `spotify_play_track` action opens the track in the Spotify app (starting Spotify if needed) and falls back to the Web API.
+
+
+- Neon purple "Neon Plasma" theme replacing the red cockpit palette, including state accents, log colors, and a new plasma-orb window and tray icon.
+- Voice-reactive plasma core (`ultron/ui/plasma_orb.py`, `ultron/ui/orb_view.py`) driven by a live microphone spectrum analyzer (`ultron/audio/spectrum_monitor.py`). The equalizer and waveform meters now show the real spectrum too.
+- Redesigned home dashboard: greeting with live weather, Todoist agenda, a command bar for typed commands, a quick-actions grid, live system vitals with ring gauges, and voice-command hints.
+- News briefings (`ultron/integrations/news.py`, `ultron/ui/news_page.py`): French headlines from franceinfo and Le Monde and AI headlines from MIT Technology Review, The Verge and TechCrunch, by voice, quick action, or the new News page.
+- Direct listening: while the window is open on screen, ULTRON hears commands without the wake word (filler noises are ignored and a spoken "Ultron" prefix is stripped). Minimized or in the tray, the wake word is required again. Controlled by `JARVIS_DIRECT_LISTEN_WHEN_VISIBLE`.
+- Todoist integration (`ultron/integrations/todoist.py`) with voice actions to list, add, and complete tasks, plus a Connect Todoist dialog that saves the token to `.env`.
+
 ### Changed
+
+- Greeting-voice cloning: every live Fish Audio request now sends the cached greeting recordings as reference audio (MessagePack, new `msgpack` dependency), so news and AI answers use the same voice as the greetings instead of a new interpretation of the voice model each time. `JARVIS_FISH_REFERENCE_MODE=voice_id` restores the old behaviour.
+- One consistent Ultron voice: every live reply is generated in a single Fish Audio request cloned from the greeting recordings, with conservative sampling (`temperature` 0.45, `top_p` 0.6, `condition_on_previous_chunks`). Verified with an ECAPA speaker-verification simulation of a full session: per-sentence requests and pitch-shifting (tried first) produced segments that scored as a different speaker; the final pipeline kept every segment on the greeting voice. Clips are only loudness-matched afterwards (`JARVIS_VOICE_MATCH`).
 
 - Lowered and aligned the wake-word and command listeners' default microphone energy threshold (300/200 → 150) so normal speaking volume registers without needing to raise your voice.
 - Made the wake listener's pause threshold configurable via `JARVIS_PAUSE_THRESHOLD` instead of a hardcoded value, matching the command listener.

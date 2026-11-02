@@ -113,14 +113,14 @@ def draw_neural_sphere(canvas, angle: float, *, accent: str, speed: float = 1.0,
     cx, cy = layout["center"]
     radius = layout["radius"]
 
-    far_edge = "#3A050D"
+    far_edge = "#27053A"
     near_edge = accent
-    far_node = "#5A0F1A"
-    near_node = "#FFB3BA"
+    far_node = "#3F0F5A"
+    near_node = "#E3B3FF"
 
     pulse = 1.0 + 0.05 * activity * math.sin(math.radians(angle * 4))
     glow_radius = radius * (0.62 + 0.1 * activity) * pulse
-    for glow, color in [(glow_radius * 1.55, "#170004"), (glow_radius * 1.2, "#2B0009"), (glow_radius * 0.9, "#3F0011")]:
+    for glow, color in [(glow_radius * 1.55, "#0F0017"), (glow_radius * 1.2, "#1B002B"), (glow_radius * 0.9, "#28003F")]:
         canvas.create_oval(cx - glow, cy - glow, cx + glow, cy + glow, fill=color, outline="")
 
     for index in layout["edge_order"]:
@@ -137,7 +137,7 @@ def draw_neural_sphere(canvas, angle: float, *, accent: str, speed: float = 1.0,
 
     core = 9 + 3 * activity * (0.6 + 0.4 * math.sin(math.radians(angle * 5)))
     canvas.create_oval(cx - core - 6, cy - core - 6, cx + core + 6, cy + core + 6, outline=accent, width=1)
-    canvas.create_oval(cx - core, cy - core, cx + core, cy + core, fill="#FFD9DC", outline="")
+    canvas.create_oval(cx - core, cy - core, cx + core, cy + core, fill="#F1D9FF", outline="")
 
     return (angle + 1.1 * speed) % 360
 

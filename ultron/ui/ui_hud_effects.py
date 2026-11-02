@@ -35,18 +35,18 @@ def draw_background_depth(canvas, *, palette: dict) -> None:
     canvas.create_rectangle(0, 0, width, height, fill=bg, outline="")
     cx = int(width * 0.60)
     cy = int(height * 0.31)
-    for radius, color in [(360, "#1a0508"), (300, "#210609"), (240, "#2c090d"), (180, "#1c0a10")]:
+    for radius, color in [(360, "#12051a"), (300, "#170621"), (240, "#1f092c"), (180, "#150a1c")]:
         canvas.create_oval(cx - radius, cy - radius, cx + radius, cy + radius, outline=color, width=1)
     for y in range(14, height, 28):
-        canvas.create_line(0, y, width, y, fill="#1a0509", width=1)
+        canvas.create_line(0, y, width, y, fill="#12051a", width=1)
     for y in range(0, height, 5):
-        canvas.create_line(0, y, width, y, fill="#150609", width=1)
+        canvas.create_line(0, y, width, y, fill="#100615", width=1)
     for index in range(36):
         x = (index * 137) % max(width, 1)
         y = (index * 89) % max(height, 1)
         canvas.create_rectangle(x, y, x + 1, y + 1, fill=soft if index % 4 == 0 else line, outline="")
     for side in range(5):
-        alpha_color = ["#120609", "#14060b", "#17070d", "#1b070f", "#1e0710"][side]
+        alpha_color = ["#0E0612", "#0f0614", "#110717", "#14071b", "#16071e"][side]
         canvas.create_rectangle(side, side, width - side, side + 1, fill=alpha_color, outline="")
         canvas.create_rectangle(side, height - side - 2, width - side, height - side - 1, fill=alpha_color, outline="")
     canvas.create_line(width * 0.18, height * 0.04, width * 0.82, height * 0.04, fill=line, width=1)
@@ -71,9 +71,9 @@ def draw_active_sidebar_icon(canvas, *, palette: dict) -> None:
     glow = palette["cyan_soft"]
     panel = palette["surface"]
     canvas.delete("all")
-    canvas.create_rectangle(2, 2, 58, 58, outline="#5c1620", width=3)
+    canvas.create_rectangle(2, 2, 58, 58, outline="#42165c", width=3)
     canvas.create_rectangle(6, 6, 54, 54, fill=panel, outline=accent, width=1)
-    canvas.create_oval(16, 16, 44, 44, outline="#7a0f1f", width=5)
+    canvas.create_oval(16, 16, 44, 44, outline="#530f7a", width=5)
     canvas.create_oval(18, 18, 42, 42, outline=accent, width=3)
     canvas.create_oval(25, 25, 35, 35, outline=glow, width=1)
 
@@ -116,6 +116,13 @@ def draw_sidebar_icon(canvas, icon: str, *, palette: dict, clear: bool = True, s
         for x, y in [(23, 9), (11, 34), (35, 34)]:
             cx, cy = pt(x, y)
             canvas.create_oval(cx - radius, cy - radius, cx + radius, cy + radius, outline=accent, width=1)
+    elif icon == "news":
+        canvas.create_rectangle(*pt(10, 12), *pt(36, 34), outline=accent, width=max(1, round(2 * scale)))
+        canvas.create_rectangle(*pt(14, 16), *pt(22, 23), outline=palette["cyan_soft"], width=1)
+        line(25, 17, 32, 17)
+        line(25, 21, 32, 21)
+        line(14, 27, 32, 27)
+        line(14, 30, 28, 30)
     elif icon == "shield":
         canvas.create_polygon(
             *pt(23, 8), *pt(34, 14), *pt(32, 29), *pt(23, 38), *pt(14, 29), *pt(12, 14), outline=accent, fill="", width=max(1, round(2 * scale))
@@ -136,7 +143,7 @@ def draw_sidebar_nav_icon(canvas, icon: str, *, palette: dict, active: bool = Fa
 
     canvas.delete("all")
     if active or hover:
-        outer = palette["cyan_soft"] if hover else "#5c1620"
+        outer = palette["cyan_soft"] if hover else "#42165c"
         inner = palette["cyan_hot"] if hover else palette["cyan"]
         canvas.create_rectangle(2, 2, int(canvas["width"]) - 2, int(canvas["height"]) - 2, outline=outer, width=3)
         canvas.create_rectangle(6, 6, int(canvas["width"]) - 6, int(canvas["height"]) - 6, fill=palette["surface"], outline=inner, width=1)
@@ -175,7 +182,7 @@ def draw_mini_orb(canvas, size: int, *, palette: dict, phase: float = 0.0) -> No
     line = palette["line"]
     pulse = 2 * math.sin(phase)
     canvas.create_oval(3, 3, size - 3, size - 3, outline=line, width=1)
-    canvas.create_oval(8, 8, size - 8, size - 8, outline="#4d0616", width=1)
+    canvas.create_oval(8, 8, size - 8, size - 8, outline="#33064d", width=1)
     canvas.create_oval(center - 8 - pulse, center - 8 - pulse, center + 8 + pulse, center + 8 + pulse, outline=accent, width=2)
     canvas.create_oval(center - 3, center - 3, center + 3, center + 3, fill=glow, outline="")
     for angle in [phase * 30, phase * 30 + 90, phase * 30 + 180, phase * 30 + 270]:
@@ -186,33 +193,62 @@ def draw_mini_orb(canvas, size: int, *, palette: dict, phase: float = 0.0) -> No
         canvas.create_line(x1, y1, x2, y2, fill=accent, width=1)
 
 
-def draw_equalizer(canvas, phase: float, *, palette: dict, activity: float = 1.0) -> None:
-    """Draw a natural audio spectrum with controlled glow."""
+def _bands_at(bands, count: int) -> list[float] | None:
+    """Resample live spectrum bands to ``count`` bars (mirrored from the center)."""
+
+    if not bands:
+        return None
+    values = list(bands)
+    half = (count + 1) // 2
+    sampled = []
+    for i in range(half):
+        pos = i / max(half - 1, 1) * (len(values) - 1)
+        lo = int(pos)
+        hi = min(lo + 1, len(values) - 1)
+        sampled.append(values[lo] + (values[hi] - values[lo]) * (pos - lo))
+    # Low frequencies in the middle, highs toward both edges.
+    left = list(reversed(sampled))
+    return (left + sampled[1:] if count % 2 else left + sampled)[:count]
+
+
+def draw_equalizer(canvas, phase: float, *, palette: dict, activity: float = 1.0, bands=None) -> None:
+    """Draw a natural audio spectrum with controlled glow.
+
+    With live ``bands`` the bars show the real microphone spectrum; otherwise
+    they fall back to a gentle idle animation scaled by ``activity``.
+    """
 
     canvas.delete("all")
     accent = palette["cyan"]
     glow = palette["cyan_soft"]
+    hot = palette.get("magenta", glow)
+    live = _bands_at(bands, 18) if bands is not None and max(bands, default=0.0) > 0.02 else None
     for index in range(18):
         center_weight = 1 - min(abs(index - 9) / 9, 1)
-        wave = math.sin(phase + index * 0.72)
-        secondary = math.sin(phase * 1.7 + index * 0.31)
-        value = 6 + int((center_weight * 36 + (wave + 1) * 8 + (secondary + 1) * 4) * activity)
+        if live is not None:
+            value = 4 + int(live[index] * 56)
+        else:
+            wave = math.sin(phase + index * 0.72)
+            secondary = math.sin(phase * 1.7 + index * 0.31)
+            value = 6 + int((center_weight * 36 + (wave + 1) * 8 + (secondary + 1) * 4) * activity)
+        value = min(value, 62)
         x = 8 + index * 10
-        color = glow if center_weight > 0.75 else accent
-        canvas.create_rectangle(x - 1, 64 - value - 2, x + 4, 64, fill="#4a0512", outline="")
+        color = hot if value > 44 else glow if center_weight > 0.75 or value > 28 else accent
+        canvas.create_rectangle(x - 1, 64 - value - 2, x + 4, 64, fill=palette.get("blue", "#2B0A4A"), outline="")
         canvas.create_rectangle(x, 64 - value, x + 3, 64, fill=color, outline="")
+        canvas.create_rectangle(x, 64 - value - 4, x + 3, 64 - value - 3, fill=palette.get("cyan_hot", glow), outline="")
 
 
-def draw_waveform(canvas, phase: float, *, palette: dict, activity: float = 1.0) -> None:
+def draw_waveform(canvas, phase: float, *, palette: dict, activity: float = 1.0, bands=None) -> None:
     """Draw the bottom telemetry waveform with grid and glow."""
 
     canvas.delete("all")
     width = int(canvas["width"])
     height = int(canvas["height"])
     for x in range(16, width, 24):
-        canvas.create_line(x, 5, x, height - 5, fill="#340b13", width=1)
+        canvas.create_line(x, 5, x, height - 5, fill="#250b34", width=1)
     for y in range(12, height, 12):
-        canvas.create_line(5, y, width - 5, y, fill="#340b13", width=1)
+        canvas.create_line(5, y, width - 5, y, fill="#250b34", width=1)
     points = []
     baseline = height // 2
     for index in range(36):
@@ -220,9 +256,12 @@ def draw_waveform(canvas, phase: float, *, palette: dict, activity: float = 1.0)
         carrier = math.sin(phase * 1.4 + index * 0.8)
         detail = math.sin(phase * 2.2 + index * 1.9)
         envelope = 0.45 + 0.55 * math.sin(phase * 0.6 + index * 0.16) ** 2
+        if bands:
+            band = bands[min(len(bands) - 1, int(index / 36 * len(bands)))]
+            envelope = 0.25 + 1.6 * band
         y = baseline + (carrier * 7 + detail * 3) * envelope * activity
         points.extend([x, y])
-    canvas.create_line(points, fill="#67071e", width=4, smooth=True)
+    canvas.create_line(points, fill="#440767", width=4, smooth=True)
     canvas.create_line(points, fill=palette["cyan"], width=1, smooth=True)
     for index in range(0, len(points), 8):
         canvas.create_oval(points[index] - 1, points[index + 1] - 1, points[index] + 1, points[index + 1] + 1, fill=palette["cyan"], outline="")

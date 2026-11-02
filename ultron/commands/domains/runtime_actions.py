@@ -43,6 +43,8 @@ APPLICATIONS = {
     ],
     "spotify": [
         os.path.join(os.environ.get("APPDATA", ""), r"Spotify\Spotify.exe"),
+        # Microsoft Store install (app execution alias)
+        os.path.join(os.environ.get("LOCALAPPDATA", ""), r"Microsoft\WindowsApps\Spotify.exe"),
     ],
     "discord": [
         os.path.join(os.environ.get("LOCALAPPDATA", ""), r"Discord\Update.exe"),

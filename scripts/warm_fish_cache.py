@@ -83,6 +83,22 @@ PHRASES = [
 ]
 
 
+def _instant_reply_phrases() -> list[str]:
+    """Small-talk replies and open-app/website acknowledgements (answered instantly)."""
+
+    import ultron.commands.local_intent_router as router
+    from ultron.commands.small_talk import all_replies
+
+    websites = sorted(set(router.WEBSITE_ALIASES) - set(router.MAIL_TARGETS))
+    phrases = list(all_replies())
+    phrases += [t.format(name=n) for t in router._OPEN_APP_PHRASES for n in sorted(set(router.APP_DISPLAY_NAMES.values()))]
+    phrases += [t.format(name=n) for t in router._OPEN_WEB_PHRASES for n in websites]
+    return phrases
+
+
+PHRASES += _instant_reply_phrases()
+
+
 def _warm_one(phrase: str) -> str:
     cache_file = fish_cache_path(phrase)
     if cache_file.exists():

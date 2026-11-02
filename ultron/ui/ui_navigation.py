@@ -8,7 +8,7 @@ from ultron.ui.ui_hud_effects import draw_sidebar_icon
 from ultron.ui.ui_theme import PALETTE, font
 
 SIDEBAR_SECTIONS = [
-    ("CORE", [("dashboard", "core", "Dashboard")]),
+    ("CORE", [("dashboard", "core", "Dashboard"), ("news", "news", "News")]),
     (
         "MONITORING & TOOLS",
         [
@@ -26,7 +26,7 @@ SIDEBAR_NAV_ITEMS = [(key, icon) for _section, items in SIDEBAR_SECTIONS for key
 def build_sidebar(parent, nav_rows: dict, on_select, on_hover) -> ctk.CTkFrame:
     """Build the labeled sidebar (icon + text rows grouped by section)."""
 
-    bg = "#1C0709"
+    bg = "#14071C"
     sidebar = ctk.CTkFrame(parent, fg_color=bg, corner_radius=0, width=216, border_width=1, border_color=PALETTE["line"])
     sidebar.grid(row=0, column=0, sticky="ns")
     sidebar.grid_propagate(False)
@@ -73,8 +73,8 @@ def refresh_sidebar(nav_rows: dict, active_page: str, hover_page: str | None = N
     for key, entry in nav_rows.items():
         active = key == active_page
         hover = key == hover_page
-        row_bg = "#2A0A0F" if active else ("#210D10" if hover else "transparent")
+        row_bg = "#1E0A2A" if active else ("#1A0D21" if hover else "transparent")
         entry["row"].configure(fg_color=row_bg, border_width=1 if active else 0, border_color=accent)
-        entry["icon_canvas"].configure(bg=row_bg if row_bg != "transparent" else "#1C0709")
+        entry["icon_canvas"].configure(bg=row_bg if row_bg != "transparent" else "#14071C")
         draw_sidebar_icon(entry["icon_canvas"], entry["icon"], palette=PALETTE, small=True)
         entry["label"].configure(text_color=accent if (active or hover) else PALETTE["text_muted"])

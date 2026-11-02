@@ -16,13 +16,13 @@ class LogEvent:
 
 
 EVENT_COLORS = {
-    "info": "#C79098",
-    "voice": "#FF1E2D",
-    "cmd": "#F5E8E9",
-    "task": "#FF5C64",
-    "ok": "#00FFC6",
+    "info": "#A897CC",
+    "voice": "#FF3DF0",
+    "cmd": "#F3EAFF",
+    "task": "#C77DFF",
+    "ok": "#3DFFB8",
     "warn": "#FFC857",
-    "error": "#FF3B30",
+    "error": "#FF3D8B",
 }
 
 EVENT_PREFIXES = {

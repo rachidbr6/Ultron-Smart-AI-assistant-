@@ -39,6 +39,31 @@ _wake_recognizer.pause_threshold = float(os.getenv("JARVIS_PAUSE_THRESHOLD", "0.
 
 active = False
 
+# "Direct listening": while the dashboard window is open on screen, the main
+# loop listens for commands continuously and no wake word is needed. The UI
+# turns this on/off as the window is shown or hidden; while it is on, this
+# wake-word thread stays idle so the two never fight over the microphone.
+_direct_listening = threading.Event()
+
+
+def direct_listen_allowed(env=None) -> bool:
+    """Whether the user allows wake-word-free listening while the window is open."""
+
+    env = os.environ if env is None else env
+    value = str(env.get("JARVIS_DIRECT_LISTEN_WHEN_VISIBLE", "true")).strip().lower()
+    return value not in {"0", "false", "no", "off"}
+
+
+def set_direct_listening(enabled: bool) -> None:
+    if enabled:
+        _direct_listening.set()
+    else:
+        _direct_listening.clear()
+
+
+def direct_listening_enabled() -> bool:
+    return _direct_listening.is_set()
+
 # Real captured-audio level, shared with the UI so its voice meter reflects
 # what the microphone actually picked up rather than a decorative animation.
 _mic_level_lock = threading.Lock()
@@ -123,7 +148,7 @@ def listen_for_wake_word(*, logger, send_log, speak=None) -> None:
     send_log("[INFO] Starting wake-word listener")
     
     while True:
-        if active:
+        if active or _direct_listening.is_set():
             # A command is being listened to/processed on another thread via
             # its own microphone handle - don't contend for the same audio
             # device at the same time, or PyAudio/PortAudio can raise errors

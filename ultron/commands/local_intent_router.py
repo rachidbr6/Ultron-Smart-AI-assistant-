@@ -88,6 +88,7 @@ APP_DISPLAY_NAMES = {
 }
 
 DIRECT_ACTION_PATTERNS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("ai tip", "a i tip", "give me a tip", "tip of the day", "astuce ia", "une astuce"), "ai_tip"),
     (("current time", "what time", "time now"), "get_time"),
     (("current date", "what date", "what day", "today date"), "get_date"),
     (("battery", "battery status"), "get_battery"),
@@ -276,18 +277,28 @@ def _match_control_action(normalized: str) -> ActionPayload | None:
 
 
 PLAYLIST_PREFIXES = ("play the playlist ", "play my playlist ", "play playlist ")
+_PLAY_VERB = r"(?:play|put on|start|shuffle|lance|joue|mets)(?: me)?"
+_PLAYLIST_PATTERNS = (
+    # "play my playlist gym", "play playlist lana del rey on spotify"
+    re.compile(rf"^{_PLAY_VERB} (?:my |the |ma |la )?playlist (?P<query>.+?)(?: on spotify| sur spotify)?$"),
+    # "play my gym playlist", "put on the wild playlist on spotify"
+    re.compile(rf"^{_PLAY_VERB} (?:my |the |ma |la )?(?P<query>.+?) playlist(?: on spotify| sur spotify)?$"),
+)
+_LIKED_PATTERN = re.compile(
+    rf"^{_PLAY_VERB} (?:my )?(?:liked songs|liked music|likes|favorite songs|favourite songs|saved songs)(?: on spotify)?$"
+)
 
 
 def _match_spotify_action(normalized: str) -> ActionPayload | None:
     if normalized in SPOTIFY_ACTIONS:
         return _payload(SPOTIFY_ACTIONS[normalized])
-    if normalized.endswith(" on spotify"):
-        body = normalized.removesuffix(" on spotify").strip()
-        for prefix in PLAYLIST_PREFIXES:
-            if body.startswith(prefix):
-                query = body[len(prefix) :].strip()
-                if query:
-                    return _payload("spotify_play_playlist", {"query": query}, _phrase(_SPOTIFY_PLAYLIST_PHRASES, query))
+    if _LIKED_PATTERN.match(normalized):
+        return _payload("spotify_play_playlist", {"query": "liked songs"})
+    for pattern in _PLAYLIST_PATTERNS:
+        match = pattern.match(normalized)
+        if match and match.group("query").strip() not in {"", "the", "my", "a", "this", "that", "some", "any"}:
+            # The confirmation is spoken after the playlist is found, with its real name.
+            return _payload("spotify_play_playlist", {"query": match.group("query").strip()})
     if normalized.startswith("play ") and normalized.endswith(" on spotify"):
         query = normalized.removeprefix("play ").removesuffix(" on spotify").strip()
         if query:
@@ -319,6 +330,13 @@ def _match_world_opinion(normalized: str) -> ActionPayload | None:
     return None
 
 
+def _match_small_talk(normalized: str) -> ActionPayload | None:
+    from ultron.commands.small_talk import reply_for
+
+    reply = reply_for(normalized)
+    return _payload("talk", {}, reply) if reply else None
+
+
 def _match_note_write(normalized: str) -> ActionPayload | None:
     prefixes = ("remember ", "add note ", "note ")
     for prefix in prefixes:
@@ -326,6 +344,111 @@ def _match_note_write(normalized: str) -> ActionPayload | None:
             text = normalized[len(prefix) :].strip()
             if text:
                 return _payload("add_note", {"text": text})
+    return None
+
+
+TODOIST_LIST_PHRASES = (
+    "todoist",
+    "to do list",
+    "todo list",
+    "my tasks",
+    "tasks for today",
+    "tasks today",
+    "todays tasks",
+    "today s tasks",
+    "what do i have to do",
+    "what s on my agenda",
+    "whats on my agenda",
+    "my agenda",
+    "overdue tasks",
+    "what s due today",
+    "whats due today",
+)
+TODOIST_ADD_PREFIXES = ("add a task ", "add task ", "new task ", "create a task ", "create task ")
+TODOIST_ADD_SUFFIX = re.compile(r"^add (?P<body>.+?) to (?:my )?(?:todoist|to do list|todo list|task list|tasks)$")
+TODOIST_COMPLETE_PREFIXES = ("complete task ", "complete the task ", "finish task ", "check off ", "tick off ")
+TODOIST_COMPLETE_PATTERN = re.compile(r"^mark (?:the task )?(?P<body>.+?) (?:as )?(?:done|complete|completed|finished)$")
+MISSIONS_PHRASES = next(patterns for patterns, action in DIRECT_ACTION_PATTERNS if action == "list_remaining_tasks")
+
+
+def _todoist_add_payload(body: str) -> ActionPayload | None:
+    from ultron.integrations.todoist import split_due_phrase
+
+    body = body.strip()
+    if body.startswith("to "):
+        body = body[3:]
+    if not body:
+        return None
+    content, due = split_due_phrase(body)
+    params = {"content": content}
+    if due:
+        params["due"] = due
+    return _payload("todoist_add_task", params)
+
+
+def _match_todoist(normalized: str) -> ActionPayload | None:
+    if normalized.startswith(("open ", "go to ")):
+        return None
+    for prefix in TODOIST_ADD_PREFIXES:
+        if normalized.startswith(prefix):
+            return _todoist_add_payload(normalized[len(prefix) :])
+    match = TODOIST_ADD_SUFFIX.match(normalized)
+    if match:
+        return _todoist_add_payload(match.group("body"))
+    for prefix in TODOIST_COMPLETE_PREFIXES:
+        if normalized.startswith(prefix):
+            query = normalized[len(prefix) :].strip()
+            return _payload("todoist_complete_task", {"query": query}) if query else None
+    match = TODOIST_COMPLETE_PATTERN.match(normalized)
+    if match:
+        return _payload("todoist_complete_task", {"query": match.group("body").strip()})
+    if any(phrase in normalized for phrase in TODOIST_LIST_PHRASES):
+        return _payload("todoist_list_tasks")
+    if any(phrase in normalized for phrase in MISSIONS_PHRASES) and _prefer_todoist_for_missions():
+        return _payload("todoist_list_tasks")
+    return None
+
+
+def _prefer_todoist_for_missions() -> bool:
+    """Route "what tasks are left" to Todoist when it's connected and no Missions.docx exists."""
+
+    from ultron.commands.domains.missions_actions import missions_file_path
+    from ultron.integrations.todoist import todoist_configured
+
+    try:
+        return todoist_configured() and not missions_file_path().exists()
+    except OSError:
+        return False
+
+
+_AI_WORDS = re.compile(r"\b(ai|a i|artificial intelligence|llms?|chatgpt|openai|anthropic|claude|gemini|ai agents?)\b")
+_NEWS_WORDS = re.compile(r"\b(news|new|headlines?|updates?|latest|happening|going on|actualites?|infos?|nouvelles|nouveautes)\b")
+_FRANCE_WORDS = re.compile(r"\b(france|french|francais|francaise|paris)\b")
+_FRENCH_NEWS_PHRASES = (
+    "the news",
+    "latest news",
+    "news today",
+    "today s news",
+    "todays news",
+    "any news",
+    "what s the news",
+    "whats the news",
+    "les actualites",
+    "les infos",
+    "quoi de neuf",
+)
+
+
+def _match_news(normalized: str) -> ActionPayload | None:
+    if normalized.startswith(("open ", "go to ", "search ", "google ")):
+        return None
+    if not _NEWS_WORDS.search(normalized):
+        return None
+    if _AI_WORDS.search(normalized):
+        params = {"topic": "agents"} if re.search(r"\bagents?\b", normalized) else {}
+        return _payload("news_ai", params)
+    if _FRANCE_WORDS.search(normalized) or any(phrase in normalized for phrase in _FRENCH_NEWS_PHRASES):
+        return _payload("news_france")
     return None
 
 
@@ -337,7 +460,10 @@ def route_local_intent(command: str) -> ActionPayload | None:
         return None
 
     for matcher in (
+        _match_small_talk,
         _match_note_write,
+        _match_todoist,
+        _match_news,
         _match_open_app,
         _match_open_web,
         _match_google_search,

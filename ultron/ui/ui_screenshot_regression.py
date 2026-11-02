@@ -30,7 +30,9 @@ def analyze_image(path: str | Path) -> dict:
     image = Image.open(path).convert("RGB")
     pixel_access = image.load()
     pixels = [pixel_access[x, y] for y in range(image.height) for x in range(image.width)]
-    cyan_pixels = sum(1 for r, g, b in pixels if g > 130 and b > 150 and r < 80)
+    # "cyan" is the historical name of the primary accent metric; the accent
+    # is now neon purple, so count saturated violet/magenta pixels.
+    cyan_pixels = sum(1 for r, g, b in pixels if b > 150 and r > 90 and g < 120 and b - g > 60)
     bright_pixels = sum(1 for r, g, b in pixels if r + g + b > 180)
     dark_pixels = sum(1 for r, g, b in pixels if r + g + b < 45)
     return {
@@ -50,7 +52,7 @@ def validate_metrics(metrics: dict) -> tuple[bool, list[str]]:
     if metrics["width"] < 1200 or metrics["height"] < 700:
         failures.append("screenshot resolution is too small")
     if metrics["cyan_pixels"] < MIN_CYAN_PIXELS:
-        failures.append("cyan HUD signal is too weak")
+        failures.append("neon accent HUD signal is too weak")
     if metrics["bright_pixels"] < MIN_BRIGHT_PIXELS:
         failures.append("visible UI content is too sparse")
     if metrics["dark_pixels"] < metrics["bright_pixels"]:

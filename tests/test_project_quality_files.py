@@ -169,19 +169,25 @@ class ProjectQualityFilesTests(unittest.TestCase):
 
         tokens = build_design_tokens()
 
-        self.assertEqual(tokens["name"], "Cyber Hologram")
-        self.assertEqual(tokens["palette"]["bg"], "#0A0505")
-        self.assertEqual(tokens["palette"]["surface"], "#150808")
-        self.assertEqual(tokens["palette"]["line"], "#3D1013")
-        self.assertEqual(tokens["palette"]["line_soft"], "#5C161B")
-        self.assertEqual(tokens["palette"]["cyan"], "#FF1E2D")
-        self.assertEqual(tokens["palette"]["cyan_soft"], "#FF5C64")
-        self.assertEqual(tokens["palette"]["cyan_hot"], "#FF9AA0")
-        self.assertEqual(tokens["palette"]["text"], "#F5E8E9")
-        self.assertEqual(tokens["palette"]["text_muted"], "#C79098")
-        self.assertEqual(tokens["palette"]["text_faint"], "#7A4A4F")
-        self.assertEqual(tokens["palette"]["surface_glass"], "#0D0505")
-        self.assertNotIn("purple", " ".join(tokens["palette"].values()).lower())
+        self.assertEqual(tokens["name"], "Neon Plasma")
+        self.assertEqual(tokens["palette"]["bg"], "#07040D")
+        self.assertEqual(tokens["palette"]["surface"], "#110A1E")
+        self.assertEqual(tokens["palette"]["line"], "#2A1A48")
+        self.assertEqual(tokens["palette"]["line_soft"], "#4A2C80")
+        self.assertEqual(tokens["palette"]["cyan"], "#B026FF")
+        self.assertEqual(tokens["palette"]["cyan_soft"], "#C77DFF")
+        self.assertEqual(tokens["palette"]["cyan_hot"], "#E6B8FF")
+        self.assertEqual(tokens["palette"]["magenta"], "#FF3DF0")
+        self.assertEqual(tokens["palette"]["text"], "#F3EAFF")
+        self.assertEqual(tokens["palette"]["text_muted"], "#A897CC")
+        self.assertEqual(tokens["palette"]["text_faint"], "#5E4E85")
+        self.assertEqual(tokens["palette"]["surface_glass"], "#0B0716")
+        # The neon-purple theme replaced the old red one: no pure-red accents remain.
+        for key in ("cyan", "cyan_soft", "cyan_hot", "line_hot", "blue"):
+            value = tokens["palette"][key]
+            red, green, blue = (int(value[i : i + 2], 16) for i in (1, 3, 5))
+            self.assertGreater(blue, green, key)
+            self.assertGreaterEqual(blue, red * 0.6, key)
         self.assertLessEqual(tokens["radius"]["card"], 12)
         self.assertIn("Orbitron", tokens["fonts"]["display"])
 
@@ -193,7 +199,9 @@ class ProjectQualityFilesTests(unittest.TestCase):
         self.assertEqual(get_state_profile("standby").status, "STANDBY - SAY ULTRON")
         self.assertEqual(get_state_profile("listening").status, "LISTENING...")
         self.assertEqual(get_state_profile("processing").title, "PROCESSING")
-        self.assertEqual(get_state_profile("executing").accent, "#00FFC6")
+        self.assertEqual(get_state_profile("executing").accent, "#3DFFB8")
+        self.assertEqual(get_state_profile("standby").accent, "#B026FF")
+        self.assertEqual(get_state_profile("listening").accent, "#FF3DF0")
         self.assertEqual(get_state_profile("error").accent, "#FFC857")
         self.assertGreater(get_state_profile("processing").reactor_speed, get_state_profile("standby").reactor_speed)
         self.assertEqual(infer_state_from_message("Listening started"), "LISTENING")
@@ -313,7 +321,7 @@ class ProjectQualityFilesTests(unittest.TestCase):
     def test_sidebar_pages_define_phase_three_navigation(self):
         from ultron.ui.ui_pages import PAGE_ITEMS, PAGE_TITLES, _build_page_values
 
-        expected_pages = ["dashboard", "system", "modules", "integrations", "security", "settings"]
+        expected_pages = ["dashboard", "news", "system", "modules", "integrations", "security", "settings"]
         self.assertEqual(list(PAGE_TITLES), expected_pages)
         self.assertIn("CPU usage", PAGE_ITEMS["system"])
         self.assertIn("Spotify control", PAGE_ITEMS["modules"])

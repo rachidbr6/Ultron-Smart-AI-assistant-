@@ -46,6 +46,22 @@ def send_log(message, *, record_event=record_runtime_event):
     _record(record_event, "ui_log", message, _severity_from_message(message), {"source": "ui_bridge"})
 
 
+TIP_PREFIX = "[TIP] "
+TIP_DONE = "[TIP_DONE]"
+
+
+def send_tip(text: str) -> None:
+    """Show an AI-tip popup on the dashboard (not logged to the command stream)."""
+
+    _notify_ui(TIP_PREFIX + text)
+
+
+def send_tip_done() -> None:
+    """Tell the popup the tip has finished being read, so its countdown can start."""
+
+    _notify_ui(TIP_DONE)
+
+
 def send_state(state: str, detail: str = "", *, record_event=record_runtime_event) -> None:
     """Publish an assistant state transition to the UI and event stream."""
 

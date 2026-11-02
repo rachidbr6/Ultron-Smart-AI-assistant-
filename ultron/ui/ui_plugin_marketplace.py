@@ -80,7 +80,7 @@ class PluginMarketplaceDialog(ctk.CTkToplevel):
         actions = ctk.CTkFrame(header, fg_color="transparent")
         actions.grid(row=0, column=1, rowspan=2, padx=18, pady=16, sticky="e")
         ctk.CTkButton(actions, text="Refresh", fg_color=BLUE_DIM, command=self._refresh).pack(side="left", padx=4)
-        ctk.CTkButton(actions, text="Close", fg_color="#4a1f1f", command=self._close).pack(side="left", padx=4)
+        ctk.CTkButton(actions, text="Close", fg_color="#3a1f4a", command=self._close).pack(side="left", padx=4)
 
         body = ctk.CTkFrame(self, fg_color=CARD, corner_radius=28, border_width=1, border_color=LINE)
         body.grid(row=1, column=0, padx=18, pady=(0, 18), sticky="nsew")

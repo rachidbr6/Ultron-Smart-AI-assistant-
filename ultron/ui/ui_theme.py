@@ -3,25 +3,29 @@
 from __future__ import annotations
 
 PALETTE = {
-    "bg": "#0A0505",
-    "bg_elevated": "#150808",
-    "surface": "#150808",
-    "surface_soft": "#210D0D",
-    "surface_glass": "#0D0505",
-    "line": "#3D1013",
-    "line_soft": "#5C161B",
-    "line_hot": "#FF1E2D",
-    "cyan": "#FF1E2D",
-    "cyan_soft": "#FF5C64",
-    "cyan_hot": "#FF9AA0",
-    "blue": "#8A0F14",
+    "bg": "#07040D",
+    "bg_elevated": "#0F0919",
+    "surface": "#110A1E",
+    "surface_soft": "#1B1030",
+    "surface_glass": "#0B0716",
+    "line": "#2A1A48",
+    "line_soft": "#4A2C80",
+    "line_hot": "#B026FF",
+    # Historical key names: "cyan*" is the primary accent family, which is
+    # now the neon-purple glow.
+    "cyan": "#B026FF",
+    "cyan_soft": "#C77DFF",
+    "cyan_hot": "#E6B8FF",
+    "blue": "#5A189A",
+    "magenta": "#FF3DF0",
+    "indigo": "#6C5CFF",
     "amber": "#FFC857",
-    "green": "#00FFC6",
-    "red": "#FF3B30",
-    "text": "#F5E8E9",
-    "text_muted": "#C79098",
-    "text_faint": "#7A4A4F",
-    "ink": "#0D0505",
+    "green": "#3DFFB8",
+    "red": "#FF3D8B",
+    "text": "#F3EAFF",
+    "text_muted": "#A897CC",
+    "text_faint": "#5E4E85",
+    "ink": "#0B0716",
 }
 
 FONTS = {
@@ -41,7 +45,7 @@ def build_design_tokens() -> dict:
     """Return stable design tokens for tests, docs, and UI modules."""
 
     return {
-        "name": "Cyber Hologram",
+        "name": "Neon Plasma",
         "palette": dict(PALETTE),
         "fonts": dict(FONTS),
         "radius": dict(RADIUS),

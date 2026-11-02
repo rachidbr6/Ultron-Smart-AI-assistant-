@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 from typing import Any
 
@@ -10,7 +11,10 @@ from ultron.commands.action_schema import validate_action_payload
 from ultron.commands.domains.media_actions import handle_media_action
 from ultron.commands.domains.memory_actions import handle_memory_action
 from ultron.commands.domains.missions_actions import handle_missions_action
+from ultron.commands.domains.news_actions import handle_news_action
 from ultron.commands.domains.runtime_actions import handle_runtime_action
+from ultron.commands.domains.tip_actions import handle_tip_action
+from ultron.commands.domains.todoist_actions import handle_todoist_action
 
 DomainContext = dict[str, Any]
 
@@ -19,7 +23,28 @@ DOMAIN_HANDLERS = (
     handle_media_action,
     handle_memory_action,
     handle_missions_action,
+    handle_todoist_action,
+    handle_news_action,
+    handle_tip_action,
 )
+
+
+# Actions that *do* something visible: start them at once and let ULTRON
+# talk at the same time, instead of waiting for the spoken reply to be
+# generated and read first (that wait was 5-11 s per command).
+IMMEDIATE_ACTIONS = frozenset(
+    {
+        "open_app", "open_web", "search_google", "minimize_all", "maximize_window",
+        "spotify_play", "spotify_pause", "spotify_next", "spotify_prev", "spotify_volume",
+        "spotify_search", "spotify_play_playlist", "spotify_play_track",
+    }
+)
+
+
+def _speak_in_background(speak, text: str) -> threading.Thread:
+    worker = threading.Thread(target=speak, args=(text,), name="ultron-reply", daemon=True)
+    worker.start()
+    return worker
 
 
 def action_sequence_delay() -> float:
@@ -59,28 +84,47 @@ def execute_action(action: dict, context: DomainContext) -> bool:
 
     if "actions" in action:
         response = action.get("response", "")
+        talking = None
         if response:
-            speak(response)
-        for sub_action in action["actions"]:
-            if not isinstance(sub_action, dict) or not sub_action.get("action"):
-                logger = context.get("logger")
-                if logger is not None:
-                    logger.warning("Malformed sub-action payload: %s", sub_action)
-                speak("I skipped a malformed action, sir. Reason: it did not include an action name.")
-                return False
-            result = execute_single_action(
-                sub_action["action"],
-                sub_action.get("params", {}),
-                context,
-            )
-            if result is False:
-                return False
-            delay = action_sequence_delay()
-            if delay:
-                time.sleep(delay)
-        return True
+            if all(isinstance(a, dict) and a.get("action") in IMMEDIATE_ACTIONS for a in action["actions"]):
+                talking = _speak_in_background(speak, response)
+            else:
+                speak(response)
+        try:
+            return _run_sequence(action, speak, context)
+        finally:
+            if talking is not None:
+                talking.join(timeout=90)
 
     response = action.get("response", "")
+    name = action.get("action", "talk")
+    if response and name in IMMEDIATE_ACTIONS:
+        talking = _speak_in_background(speak, response)
+        try:
+            return execute_single_action(name, action.get("params", {}), context)
+        finally:
+            talking.join(timeout=90)
     if response:
         speak(response)
-    return execute_single_action(action.get("action", "talk"), action.get("params", {}), context)
+    return execute_single_action(name, action.get("params", {}), context)
+
+
+def _run_sequence(action: dict, speak, context: DomainContext) -> bool:
+    for sub_action in action["actions"]:
+        if not isinstance(sub_action, dict) or not sub_action.get("action"):
+            logger = context.get("logger")
+            if logger is not None:
+                logger.warning("Malformed sub-action payload: %s", sub_action)
+            speak("I skipped a malformed action, sir. Reason: it did not include an action name.")
+            return False
+        result = execute_single_action(
+            sub_action["action"],
+            sub_action.get("params", {}),
+            context,
+        )
+        if result is False:
+            return False
+        delay = action_sequence_delay()
+        if delay:
+            time.sleep(delay)
+    return True

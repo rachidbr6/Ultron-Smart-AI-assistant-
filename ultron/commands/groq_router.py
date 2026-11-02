@@ -101,6 +101,12 @@ Available actions:
 - "add_note": {"text": "note text"}
 - "read_notes": {}
 - "list_remaining_tasks": {}
+- "ai_tip": {}  (share one of ULTRON's practical AI tips)
+- "news_france": {}  (latest real headlines from franceinfo and Le Monde - use for any question about current events or news in France)
+- "news_ai": {"topic": "optional keyword such as agents, openai, robotics"}  (latest AI headlines from MIT Technology Review, The Verge, TechCrunch)
+- "todoist_list_tasks": {}  (the user's Todoist tasks due today / overdue)
+- "todoist_add_task": {"content": "task text", "due": "optional natural-language due date, e.g. tomorrow at 5pm"}
+- "todoist_complete_task": {"query": "name of the Todoist task to mark done"}
 - "talk": {}
 """
 

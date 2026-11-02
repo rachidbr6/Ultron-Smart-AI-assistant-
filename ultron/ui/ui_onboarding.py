@@ -69,21 +69,21 @@ class OnboardingWizard(ctk.CTkToplevel):
             controls,
             text="Copy .env template",
             fg_color=BLUE_DIM,
-            hover_color="#7a1220",
+            hover_color="#54127a",
             command=self._copy_env_template,
         ).pack(side="left", padx=4)
         ctk.CTkButton(
             controls,
             text="Open README",
             fg_color=BLUE_DIM,
-            hover_color="#7a1220",
+            hover_color="#54127a",
             command=self._open_readme,
         ).pack(side="left", padx=4)
         ctk.CTkButton(
             controls,
             text="Finish setup",
             fg_color=GREEN,
-            hover_color="#00cc66",
+            hover_color="#3DFFB8",
             text_color="#00140a",
             command=self._finish,
         ).pack(side="left", padx=4)
@@ -123,8 +123,8 @@ class OnboardingWizard(ctk.CTkToplevel):
 
         footer = ctk.CTkFrame(right, fg_color="transparent")
         footer.pack(fill="x", padx=16, pady=(0, 16))
-        ctk.CTkButton(footer, text="Recheck", fg_color=BLUE_DIM, hover_color="#7a1220", command=self._render).pack(side="left")
-        ctk.CTkButton(footer, text="Skip for now", fg_color="#4a1f1f", hover_color="#7a2a2a", command=self._skip).pack(side="right")
+        ctk.CTkButton(footer, text="Recheck", fg_color=BLUE_DIM, hover_color="#54127a", command=self._render).pack(side="left")
+        ctk.CTkButton(footer, text="Skip for now", fg_color="#3a1f4a", hover_color="#5d2a7a", command=self._skip).pack(side="right")
 
     def _render(self):
         steps = build_onboarding_steps()

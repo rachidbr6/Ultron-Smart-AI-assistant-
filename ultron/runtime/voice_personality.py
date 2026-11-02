@@ -160,6 +160,24 @@ def say_goodbye(*, speak, send_log=None, logger=None) -> None:
         safe_speak(random.choice(GOODBYES), speak=speak, send_log=send_log, logger=logger)
 
 
+def share_ai_tip(*, speak, send_log, logger=None, line: str | None = None) -> bool:
+    """Read an AI tip aloud while the dashboard shows it in a popup."""
+
+    from ultron.runtime.ui_bridge import send_tip, send_tip_done
+
+    line = line or random.choice(AI_TIPS)
+    if logger is not None:
+        logger.info("Sharing AI tip.")
+    send_tip(line)
+    try:
+        spoken = safe_speak(line, speak=speak, send_log=send_log, logger=logger)
+    finally:
+        send_tip_done()
+    if spoken:
+        send_log(f"ULTRON: {line}")
+    return spoken
+
+
 def maybe_tell_joke(*, speak, send_log, logger, state: dict) -> None:
     """Randomly tell a joke, or occasionally an AI tip, after a few commands."""
 
@@ -168,10 +186,9 @@ def maybe_tell_joke(*, speak, send_log, logger, state: dict) -> None:
         state["command_count"] = 0
         state["joke_interval"] = random.randint(5, 8)
         if random.random() < 0.35:
-            line = random.choice(AI_TIPS)
-            logger.info("Sharing random AI tip.")
-        else:
-            line = random.choice(JOKES)
-            logger.info("Telling random joke.")
+            share_ai_tip(speak=speak, send_log=send_log, logger=logger)
+            return
+        line = random.choice(JOKES)
+        logger.info("Telling random joke.")
         if safe_speak(line, speak=speak, send_log=send_log, logger=logger):
             send_log(f"ULTRON: {line}")

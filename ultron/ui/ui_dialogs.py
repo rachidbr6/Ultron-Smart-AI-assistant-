@@ -204,7 +204,7 @@ class SettingsDialog(ctk.CTkToplevel):
 
         footer = ctk.CTkFrame(right, fg_color="transparent")
         footer.grid(row=3, column=0, padx=14, pady=(0, 14), sticky="ew")
-        ctk.CTkButton(footer, text="Close", fg_color="#4a1f1f", command=self._close).pack(side="right")
+        ctk.CTkButton(footer, text="Close", fg_color="#3a1f4a", command=self._close).pack(side="right")
 
     def _load_values(self):
         for item in self._settings_rows:
@@ -290,7 +290,7 @@ class RuntimeLogDialog(ctk.CTkToplevel):
             width=130,
         ).pack(side="left", padx=4)
         ctk.CTkButton(actions, text="Refresh", fg_color=BLUE_DIM, command=self._refresh).pack(side="left", padx=4)
-        ctk.CTkButton(actions, text="Close", fg_color="#4a1f1f", command=self._close).pack(side="left", padx=4)
+        ctk.CTkButton(actions, text="Close", fg_color="#3a1f4a", command=self._close).pack(side="left", padx=4)
 
         body = ctk.CTkFrame(self, fg_color=BG2, corner_radius=28, border_width=1, border_color=LINE)
         body.grid(row=1, column=0, padx=18, pady=(0, 18), sticky="nsew")
@@ -351,7 +351,7 @@ class ReadmeDialog(ctk.CTkToplevel):
             font=font("ui", 11),
             text_color=TEXT_DIM,
         ).grid(row=1, column=0, padx=18, pady=(0, 16), sticky="w")
-        ctk.CTkButton(header, text="Close", fg_color="#4a1f1f", command=self._close).grid(row=0, column=1, rowspan=2, padx=18, pady=16)
+        ctk.CTkButton(header, text="Close", fg_color="#3a1f4a", command=self._close).grid(row=0, column=1, rowspan=2, padx=18, pady=16)
 
         body = ctk.CTkFrame(self, fg_color=CARD, corner_radius=28, border_width=1, border_color=LINE)
         body.grid(row=1, column=0, padx=18, pady=(0, 18), sticky="nsew")
@@ -398,7 +398,7 @@ class HealthCenterDialog(ctk.CTkToplevel):
         ctk.CTkButton(actions, text="Refresh", fg_color=BLUE_DIM, command=self._refresh).pack(side="left", padx=4)
         ctk.CTkButton(actions, text="Dry Run Fixes", fg_color=BLUE_DIM, command=self._dry_run_fixes).pack(side="left", padx=4)
         ctk.CTkButton(actions, text="Apply Safe Fixes", fg_color=GREEN, text_color=BG, command=self._apply_safe_fixes).pack(side="left", padx=4)
-        ctk.CTkButton(actions, text="Close", fg_color="#4a1f1f", command=self._close).pack(side="left", padx=4)
+        ctk.CTkButton(actions, text="Close", fg_color="#3a1f4a", command=self._close).pack(side="left", padx=4)
 
         body = ctk.CTkFrame(self, fg_color=CARD, corner_radius=28, border_width=1, border_color=LINE)
         body.grid(row=1, column=0, padx=18, pady=(0, 18), sticky="nsew")
@@ -466,7 +466,7 @@ class MemoryViewerDialog(ctk.CTkToplevel):
         actions = ctk.CTkFrame(header, fg_color="transparent")
         actions.grid(row=0, column=1, rowspan=2, padx=18, pady=16, sticky="e")
         ctk.CTkButton(actions, text="Refresh", fg_color=BLUE_DIM, command=self._refresh).pack(side="left", padx=4)
-        ctk.CTkButton(actions, text="Close", fg_color="#4a1f1f", command=self._close).pack(side="left", padx=4)
+        ctk.CTkButton(actions, text="Close", fg_color="#3a1f4a", command=self._close).pack(side="left", padx=4)
 
         body = ctk.CTkFrame(self, fg_color=CARD, corner_radius=28, border_width=1, border_color=LINE)
         body.grid(row=1, column=0, padx=18, pady=(0, 18), sticky="nsew")

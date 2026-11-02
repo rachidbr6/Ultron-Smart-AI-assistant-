@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import wave
 from pathlib import Path
 
@@ -17,8 +18,16 @@ import edge_tts
 import numpy as np
 from edge_tts.exceptions import EdgeTTSException
 
-from ultron.audio.fish_tts import fish_cache_path, fish_enabled
+from ultron.audio import fish_stream
+from ultron.audio.fish_tts import FISH_CACHE_DIR, fish_cache_path, fish_enabled
+from ultron.audio.fish_tts import stream_pcm as fish_stream_pcm
 from ultron.audio.fish_tts import synthesize as fish_synthesize
+from ultron.audio.voice_match import (
+    REFERENCE_PHRASE,
+    match_clip,
+    reference_profile,
+    voice_matching_enabled,
+)
 from ultron.runtime.ui_bridge import send_log, send_state
 
 AUDIO_AVAILABLE = False
@@ -43,7 +52,7 @@ _TTS_CACHE_DIR = Path.home() / ".ultron" / "tts_cache"
 
 
 def _cache_path(text: str) -> Path:
-    key = hashlib.sha256(f"{VOICE}|{RATE}|{PITCH}|{text}".encode("utf-8")).hexdigest()
+    key = hashlib.sha256(f"{VOICE}|{RATE}|{PITCH}|{text}".encode()).hexdigest()
     return _TTS_CACHE_DIR / f"{key}.wav"
 
 
@@ -152,26 +161,79 @@ async def _synthesize(text: str) -> bytes:
         return mp3_data
 
 
-async def _get_audio(text: str) -> bytes:
-    # Fish Audio is Ultron's voice for everything, not just the pre-warmed
-    # fixed phrase set: check its cache first, then synthesize live for
-    # anything new (and cache that result too, so repeats are instant).
-    # Edge TTS is only the fallback if Fish Audio is unavailable or fails.
-    fish_cache_file = fish_cache_path(text)
-    if fish_cache_file.exists():
+_MATCHED_CACHE_DIR = FISH_CACHE_DIR / "matched"
+_PROFILE_FILE = FISH_CACHE_DIR / "voice_profile.json"
+
+
+def _voice_profile():
+    return reference_profile(fish_cache_path(REFERENCE_PHRASE), _PROFILE_FILE)
+
+
+def _matched_cache_path(text: str) -> Path:
+    """Processed-clip cache path. Includes the identity of the raw take (size
+    and modification time), so re-recording a phrase can never keep playing
+    the previous take."""
+
+    profile = _voice_profile()
+    raw = fish_cache_path(text)
+    try:
+        stat = raw.stat()
+        take = f"{stat.st_size}-{int(stat.st_mtime)}"
+    except OSError:
+        take = "live"
+    key = hashlib.sha256(f"{raw.stem}|{take}|{profile.pitch_hz:.1f}|{profile.rms:.3f}|v3-whole-cloned".encode()).hexdigest()
+    return _MATCHED_CACHE_DIR / f"{key}.wav"
+
+
+def _fish_audio(text: str) -> bytes | None:
+    """ULTRON's Fish Audio voice, level-matched to the greeting.
+
+    Pre-warmed phrases come from their cached greeting-session take; anything
+    new is generated in ONE request cloned from the greeting takes (see
+    fish_tts.synthesize) so the whole reading keeps a single voice.
+    """
+
+    raw_cache = fish_cache_path(text)
+    if not voice_matching_enabled():
+        if raw_cache.exists():
+            return raw_cache.read_bytes()
+        return fish_synthesize(text) if fish_enabled() else None
+
+    matched_file = _matched_cache_path(text)
+    if matched_file.exists():
         try:
-            return fish_cache_file.read_bytes()
+            return matched_file.read_bytes()
         except OSError:
             pass
 
-    if fish_enabled():
-        fish_audio = fish_synthesize(text)
+    audio = None
+    if raw_cache.exists():
+        raw = raw_cache.read_bytes()
+        audio = match_clip(raw, _voice_profile()) or raw
+    elif fish_enabled():
+        raw = fish_synthesize(text)
+        if raw:
+            audio = match_clip(raw, _voice_profile()) or raw
+
+    if audio:
+        try:
+            matched_file.parent.mkdir(parents=True, exist_ok=True)
+            matched_file.write_bytes(audio)
+        except OSError:
+            pass  # caching is an optimization, not a requirement
+    return audio
+
+
+async def _get_audio(text: str) -> bytes:
+    # Fish Audio is Ultron's voice for everything; Edge TTS is only the
+    # fallback if Fish Audio is unavailable or fails.
+    if fish_enabled() or fish_cache_path(text).exists():
+        try:
+            fish_audio = _fish_audio(text)
+        except (OSError, RuntimeError, ValueError) as exc:
+            send_log(f"[WARN] Voice matching failed: {exc}")
+            fish_audio = None
         if fish_audio:
-            try:
-                fish_cache_file.parent.mkdir(parents=True, exist_ok=True)
-                fish_cache_file.write_bytes(fish_audio)
-            except OSError:
-                pass  # caching is an optimization, not a requirement
             return fish_audio
         send_log("[WARN] Fish Audio synthesis failed, falling back to Edge TTS voice.")
 
@@ -192,9 +254,37 @@ async def _get_audio(text: str) -> bytes:
     return audio_data
 
 
+def _try_streaming(text: str) -> bool:
+    """New sentence: play it while it is still being generated. True if spoken."""
+
+    if not (fish_enabled() and fish_stream.streaming_enabled()):
+        return False
+    if fish_cache_path(text).exists():
+        return False
+    matched_file = _matched_cache_path(text)
+    if matched_file.exists():
+        return False
+    pcm = fish_stream.stream_and_play(fish_stream_pcm(text, sample_rate=fish_stream.SAMPLE_RATE), target_rms=_voice_profile().rms)
+    if pcm is None:
+        return False
+    try:
+        matched_file.parent.mkdir(parents=True, exist_ok=True)
+        samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32)
+        matched_file.write_bytes(_pcm_to_wav_bytes(samples.astype(np.int16), fish_stream.SAMPLE_RATE))
+    except OSError:
+        pass  # caching is an optimization, not a requirement
+    return True
+
+
 async def _speak_async(text: str):
     if not AUDIO_AVAILABLE:
         return
+
+    try:
+        if _try_streaming(text):
+            return
+    except Exception as exc:  # noqa: BLE001 - any streaming problem falls back to the normal path
+        send_log(f"[WARN] Streaming voice failed, using normal synthesis: {exc}")
 
     audio_data = await _get_audio(text)
 
@@ -210,21 +300,26 @@ async def _speak_async(text: str):
         send_log(f"[WARN] Audio playback failed: {exc}")
 
 
+_speak_lock = threading.RLock()  # one sentence at a time, never two voices at once
+
+
 def speak(text: str):
-    send_state("SPEAKING", "Voice response active")
-    send_log(f"[SPEAKING] Speaking started: {text[:120]}")
-    print(f"ULTRON: {text}")
-    try:
-        asyncio.run(_speak_async(text))
-    except (EdgeTTSException, OSError, RuntimeError) as exc:
-        send_log(f"[WARN] Voice output failed: {exc}")
-    finally:
-        send_log("[OK] Speaking completed")
+    with _speak_lock:
+        send_state("SPEAKING", "Voice response active")
+        send_log(f"[SPEAKING] Speaking started: {text[:120]}")
+        print(f"ULTRON: {text}")
+        try:
+            asyncio.run(_speak_async(text))
+        except (EdgeTTSException, OSError, RuntimeError) as exc:
+            send_log(f"[WARN] Voice output failed: {exc}")
+        finally:
+            send_log("[OK] Speaking completed")
 
 
 def stop_speaking():
     """Immediately silence any speech currently playing (manual interrupt)."""
 
+    fish_stream.stop_event.set()
     if not AUDIO_AVAILABLE:
         return
     try:

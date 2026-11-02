@@ -60,8 +60,52 @@ def listen_for_wake_word():
     return wake_state.listen_for_wake_word(logger=logger, send_log=send_log, speak=speak)
 
 
-def listen_for_command():
-    return voice_runtime.listen_for_command(speak=speak, send_log=send_log, logger=logger)
+def listen_for_command(conversational: bool = False):
+    return voice_runtime.listen_for_command(speak=speak, send_log=send_log, logger=logger, conversational=conversational)
+
+
+_text_command_lock = threading.Lock()
+
+
+def run_text_command(command: str) -> bool:
+    """Run one typed/clicked command through the same pipeline as voice.
+
+    A typed "goodbye" only gets a spoken farewell: it never stops the voice
+    loop, since closing the window is how you quit from the UI. Returns
+    whether the command ran without raising.
+    """
+
+    command = " ".join((command or "").split()).lower()
+    if not command:
+        return False
+    with _text_command_lock:
+        send_log(f"You: {command}")
+        record_runtime_event("text_command", command, "info", {"source": "ui"})
+        try:
+            runtime_orchestrator.handle_runtime_command(
+                command,
+                logger=logger,
+                process_command=process_command,
+                handle_timer_command=handle_timer_command,
+                say_goodbye=say_goodbye,
+                maybe_tell_joke=lambda: None,
+                record_runtime_event=record_runtime_event,
+                wake_state=wake_state,
+            )
+        except Exception as exc:  # noqa: BLE001 - surface the failure in the UI, keep the app alive
+            logger.exception("Text command failed: %s", command)
+            send_log(f"[ERROR] Command failed: {exc}")
+            return False
+    return True
+
+
+def submit_text_command(command: str) -> bool:
+    """Queue a typed command on a worker thread (never blocks the UI)."""
+
+    if not (command or "").strip():
+        return False
+    threading.Thread(target=run_text_command, args=(command,), daemon=True).start()
+    return True
 
 
 def start_jarvis():
@@ -85,11 +129,15 @@ def start_jarvis():
 
     running = True
     while running:
-        if not wake_state.active:
+        # Window open on screen -> listen directly, no wake word needed.
+        direct = wake_state.direct_listening_enabled() and not wake_state.active
+        if not wake_state.active and not direct:
             time.sleep(0.2)
             continue
 
-        command = listen_for_command()
+        command = listen_for_command(conversational=direct)
+        if direct and not command:
+            continue
 
         if command:
             running = runtime_orchestrator.handle_runtime_command(

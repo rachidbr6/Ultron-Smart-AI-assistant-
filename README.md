@@ -133,6 +133,8 @@ ai.cloud_provider = none
 - Optional offline STT planning with Vosk fallback support
 - Push-to-talk fallback planning for systems where always-listening mode is disabled
 - Microphone and audio readiness checks
+- Direct listening while the window is open: no wake word needed when the dashboard is on screen; minimized or in the tray, say `Ultron` first (`JARVIS_DIRECT_LISTEN_WHEN_VISIBLE`)
+- Voice-reactive neon plasma core: a live microphone spectrum (16 log-spaced bands, auto-gain with a noise gate) reshapes the orb as you talk. Deep voices swell wide lobes, higher voices ripple the rim, and loudness brightens and speeds up the plasma. Configure with `JARVIS_VISUALIZER_ENABLED` and `JARVIS_VISUALIZER_DEVICE`.
 
 ### Memory And Privacy
 
@@ -158,6 +160,9 @@ When privacy mode is enabled or memory is disabled, persisted memory context is 
 
 - Optional Groq cloud AI fallback
 - Optional Spotify playback controls
+- Live news briefings with no API key, read straight from the newsrooms' official RSS feeds: French news from franceinfo and Le Monde (translated to English when Groq is available, otherwise read in French) and AI news from MIT Technology Review, The Verge and TechCrunch. Ask "what's going on in France?" or "latest news on AI agents", or open the News page to browse and click through to full articles.
+- Double clap to play Iron Man (Black Sabbath) on Spotify while the ULTRON window is open; speech, music, applause and single claps are ignored (`JARVIS_CLAP_ENABLED`, `JARVIS_CLAP_SPOTIFY_TRACK`, `JARVIS_CLAP_SENSITIVITY`)
+- Optional Todoist tasks: the dashboard shows today's and overdue tasks, and you can add or check them off by click or voice ("what's on my agenda", "add task call mom tomorrow at 6pm", "mark gym as done"). Connect it with the dashboard's Connect Todoist button or `TODOIST_API_TOKEN` in `.env`.
 - Optional Gemini key reserved for future vision and multimodal workflows
 - Optional local/offline provider planning
 - Model catalog verification helpers
@@ -387,19 +392,17 @@ These items are roadmap or experimental work. They may have planning helpers or 
 
 ## Screenshots
 
-Screenshots should be stored under `docs/assets/`.
+### Dashboard
 
-Recommended images:
+The neon plasma core reacts to your voice in real time. Around it: a greeting with live weather, your Todoist agenda, the command bar, quick actions, live system vitals and voice-command hints.
 
-| Screenshot | Purpose |
-|---|---|
-| `docs/assets/dashboard.png` | Main cyber cockpit UI |
-| `docs/assets/system-status.png` | Live system status and runtime posture |
-| `docs/assets/memory-panel.png` | Local memory and privacy controls |
-| `docs/assets/security-center.png` | Permission profile, privacy mode, and safety status |
-| `docs/assets/plugin-marketplace.png` | Local plugin trust and permission overview |
+![ULTRON dashboard: neon plasma core, Todoist agenda, quick actions and system vitals](docs/assets/dashboard.png)
 
-Do not add image links until the matching files exist. Broken image links make the public README look unfinished.
+### Security center
+
+Permission profile, commands that need confirmation, safe mode, dangerous-action blocking, masked API key status and audit events.
+
+![ULTRON security center: permission profile, confirmations, safe mode and audit events](docs/assets/security-center.png)
 
 ---
 
